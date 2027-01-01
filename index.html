@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#E3E9FF">
+<meta name="apple-mobile-web-app-title" content="Bingo 2027">
+<title>Bingo 2027</title>
+<style>
+:root{color-scheme:light;--bg:#E3E9FF;--ink:#3A3F96;--a:#FFFFFF;--b:#C7D2FD;--line:#A6B5F5;--done:#8E63CE;--deep:#6F45B0}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:480px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 10px calc(90px + env(safe-area-inset-bottom))}
+h1{font-size:26px;line-height:1.2;text-align:center;margin:6px 0 2px}
+#sub{text-align:center;font-size:14px;margin:0 0 10px;min-height:20px}
+button{font:inherit;color:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
+button:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+#tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--b);border-radius:14px;padding:4px;margin-bottom:10px}
+#tabs button{border:0;background:transparent;border-radius:10px;min-height:44px;font-size:15px;font-weight:600;position:relative}
+#tabs button[aria-pressed=true]{background:#fff}
+#grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.sq{position:relative;aspect-ratio:1/1.14;border:1px solid var(--line);border-radius:10px;background:var(--a);padding:3px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:clamp(8.5px,2.7vw,13px);line-height:1.15;font-weight:600;overflow:hidden;user-select:none;-webkit-user-select:none}
+.sq.alt{background:var(--b)}
+.sq .n{font-size:1.1em;font-weight:700;color:var(--deep);margin-top:3px}
+.sq .bar{position:absolute;left:0;bottom:0;height:4px;background:var(--done)}
+.sq.done{background:var(--done);border-color:var(--deep);color:#fff}
+.sq .pic{font-size:clamp(30px,9vw,42px);line-height:1}
+.sq.line{box-shadow:0 0 0 2px #3A3F96}
+.sq .r{position:absolute;top:1px;right:2px;font-size:14px;line-height:1.2}
+.sq.pop .pic{animation:pop .45s ease-out}
+.free{font-size:15px}
+@keyframes pop{0%{transform:scale(.2) rotate(-25deg)}60%{transform:scale(1.3) rotate(8deg)}100%{transform:none}}
+#missed{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;font-size:15px}
+#missed h2{font-size:16px;margin:0 0 6px}
+#missed ul{margin:0 0 10px;padding-left:20px;line-height:1.5}
+.btn{border:1px solid var(--line);background:#fff;border-radius:12px;min-height:44px;padding:0 16px;font-weight:600}
+.btn.main{background:var(--deep);border-color:var(--deep);color:#fff}
+#toast{position:fixed;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:460px;margin:0 auto;background:#3A3F96;color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;min-height:56px;font-size:15px;z-index:5}
+#toast span{flex:1}
+#toast button{border:0;background:#fff;color:#3A3F96;border-radius:10px;min-height:40px;padding:0 14px;font-weight:700}
+dialog{border:0;border-radius:18px;padding:20px;width:min(340px,90vw);color:var(--ink);text-align:center}
+dialog::backdrop{background:rgba(40,40,100,.45)}
+dialog h2{font-size:20px;margin:0 0 6px}
+dialog p{margin:0 0 14px;font-size:15px}
+#acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:12px}
+#acts .emo{font-size:26px;width:58px;height:54px;padding:0}
+#acts .emo[aria-pressed=true]{background:var(--b);border-color:var(--deep)}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9}
+#msg{text-align:center;padding:40px 16px;font-size:17px;line-height:1.5}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.sq.pop .pic{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<div id="msg">Loading your card…</div>
+<div id="app" hidden>
+<h1 id="title"></h1>
+<p id="sub"></p>
+<div id="tabs"><button id="tMine" aria-pressed="true">My card</button><button id="tFriend" aria-pressed="false"></button></div>
+<section id="missed" hidden><h2>While you were gone</h2><ul id="mlist"></ul><button class="btn" id="mok">Got it</button></section>
+<div id="grid"></div>
+</div>
+</main>
+<div id="toast" hidden><span id="ttext" role="status"></span><button id="tbtn">Undo</button></div>
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt"></h2><p id="dp"></p><div id="acts"></div><button class="btn" id="dx">Close</button></dialog>
+<canvas id="fx" aria-hidden="true"></canvas>
+<script>
+const API='https://ixfdjeqkzpppvoomvgmt.supabase.co/rest/v1/rpc/', KEY='sb_publishable_S2uFrPPrcGuxKFmvJkunxw_B7d-OJe9';
+const ITEMS=[['Themed movie marathon'],['Matching outfits day'],['Bake from scratch'],['Spontaneous day trip'],['Try a new food'],['Cook a full dinner'],['Write a letter to future you'],['Volunteer somewhere'],['Laugh until you cry'],['All day without complaining'],['Work out together'],['Have a spa night'],['Do a puzzle together'],['Try a new cafe'],['Homemade pizza night'],['Blind taste test'],['Cook a recipe from another country'],['Read a book together'],['Watch the sunset outside'],['Go ice skating'],['Stay up all night'],['Matching Halloween costumes'],['First drive together'],['Swim: pool, lake or ocean'],['Go to a school dance'],['Read 10 books',10],['Write 30 things you love',30],['Photo every day for a month',30],['Journal for a week',7],['Matching hair for a week',7],['Swap playlists for a week',7],['Try 5 new desserts',5],['Hourly photos for a day',12],['Have 12 sleepovers',12]].map(a=>({t:a[0],max:a[1]||1}));
+const LAYOUT={"m":[13,3,28,4,17,0,12,20,8,24,5,9,11,7,16,23,2,-1,31,26,27,1,33,14,22,30,10,6,29,15,21,18,25,32,19],"q":[22,21,31,13,5,18,32,9,17,10,4,0,27,24,12,7,26,-1,33,3,2,23,29,11,14,28,20,16,8,6,25,15,19,1,30]};
+const PICS={"m":[[128028],[127851],[127812],[127822],[128081],[128058],[127819],[127817],[128027],[128060],[127803],[128026],[128054],[127797],[128025],[127852],[129409],[127820],[127818],[128048],[127849],[128034],[128142],[129413],[129414],[127826],[127912],[128012],[127853],[127850],[128059],[129408],[129417],[127821]],"q":[[127928],[127802],[129418],[127801],[127752],[128039],[127823],[127814],[128050],[128056],[128055],[129415],[129419],[127815],[129410],[128049],[127816],[127846],[128640],[127880],[128057],[127799],[127775],[127848],[128044],[128046],[127800],[129416],[129483],[127827],[128045],[129473],[128051],[127813]]};
+const REACT={heart:['\u{1F49C}','Heart'],party:['\u{1F389}','Party'],clap:['\u{1F44F}','Clap'],laugh:['\u{1F602}','Laugh']};
+const LINES=[];
+for(let r=0;r<7;r++)LINES.push([0,1,2,3,4].map(c=>r*5+c));
+for(let c=0;c<5;c++)LINES.push([0,1,2,3,4,5,6].map(r=>r*5+c));
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+let token=location.hash.slice(1)||store.get('bingo-token')||'';
+let state=null,view='mine',pending=0,version=0,queue=Promise.resolve(),lastItem=null,toastTimer=0,missed=[],popItem=null;
+if(location.hash.length>1)store.set('bingo-token',token);
+
+const me=()=>state.me, pal=()=>state.me==='m'?'q':'m';
+const cnt=(p,i)=>state.players[p].progress[i]||0;
+const isDone=(p,i)=>cnt(p,i)>=ITEMS[i].max;
+function bingos(p,prog=state.players[p].progress){
+  return LINES.filter(l=>l.every(pos=>{const i=LAYOUT[p][pos];return i<0||(prog[i]||0)>=ITEMS[i].max}));
+}
+async function rpc(fn,args){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
+  try{
+    const r=await fetch(API+fn,{method:'POST',signal:c.signal,headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:token,...args})});
+    const j=await r.json();
+    if(!r.ok)throw Object.assign(new Error(j.message||'error'),{bad:j.message==='bad_link'});
+    return j;
+  }finally{clearTimeout(t)}
+}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+
+function render(){
+  const mine=view==='mine',p=mine?me():pal(),pl=state.players[p],friend=state.players[pal()].name;
+  $('msg').hidden=true;$('app').hidden=false;
+  $('title').textContent=pl.name+"'s 2027";
+  const n=ITEMS.filter((x,i)=>isDone(p,i)).length,lines=bingos(p);
+  $('sub').textContent=n+' of 34 done'+(lines.length?' · '+lines.length+(lines.length===1?' bingo!':' bingos!'):'');
+  $('tFriend').textContent=friend+"'s card";
+  $('tMine').setAttribute('aria-pressed',mine);$('tFriend').setAttribute('aria-pressed',!mine);
+  const inLine=new Set(lines.flat()),g=$('grid'),focus=document.activeElement?.dataset?.pos;
+  g.replaceChildren(...LAYOUT[p].map((i,pos)=>{
+    if(i<0){const f=el('div','sq done free'+(inLine.has(pos)?' line':''),'Free');return f}
+    const it=ITEMS[i],c=cnt(p,i),done=c>=it.max;
+    const b=el('button','sq'+(pos%2?' alt':'')+(done?' done':'')+(inLine.has(pos)?' line':'')+(popItem===i&&mine?' pop':''));
+    b.dataset.pos=pos;
+    if(done)b.append(el('span','pic',mine?String.fromCodePoint(...PICS[p][i]):'\u2713'));
+    else{
+      b.append(el('span','',it.t));
+      if(it.max>1){b.append(el('span','n',c+'/'+it.max));const bar=el('span','bar');bar.style.width=100*c/it.max+'%';b.append(bar)}
+    }
+    const r=REACT[pl.reactions[i]];
+    if(r)b.append(el('span','r',r[0]));
+    b.setAttribute('aria-label',it.t+(it.max>1?', '+c+' of '+it.max:'')+(done?', done':'')+(r?', reaction: '+r[1]:''));
+    b.onclick=()=>mine?(done?openMine(i):tap(i,1)):openFriend(i);
+    return b;
+  }));
+  popItem=null;
+  if(focus)g.querySelector('[data-pos="'+focus+'"]')?.focus({preventScroll:true});
+  $('missed').hidden=!missed.length;
+  $('mlist').replaceChildren(...missed.map(t=>el('li','',t)));
+}
+function toast(text,undoItem=null,ms=7000){
+  $('ttext').textContent=text;lastItem=undoItem;$('tbtn').textContent=undoItem==null?'OK':'Undo';
+  $('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,ms);
+}
+$('tbtn').onclick=()=>{const i=lastItem;if(i==null||cnt(me(),i)<1){$('toast').hidden=true;return}tap(i,-1)};
+
+function tap(i,d){
+  const p=me(),it=ITEMS[i],before=bingos(p).length,was=cnt(p,i),now=Math.max(0,Math.min(it.max,was+d));
+  if(now===was)return;
+  state.players[p].progress[i]=now;
+  const finished=d>0&&now===it.max,won=bingos(p).length>before;
+  if(finished)popItem=i;
+  render();
+  if(d<0)toast(it.max>1?it.t+': back to '+now+'/'+it.max:it.t+' is back on your card',now>0?i:null);
+  else toast(won?'BINGO! You finished a whole line!':finished?it.t+': done!':it.t+': '+now+'/'+it.max,i);
+  if(won)confetti(220);else if(finished)confetti(50);
+  send('bingo_tap',{p_item:i,p_delta:d});
+}
+function send(fn,args){
+  pending++;version++;
+  queue=queue.then(()=>rpc(fn,args)).then(s=>{pending--;if(!pending)apply(s)}).catch(async()=>{
+    pending--;
+    if(!pending){try{apply(await rpc('bingo_state'))}catch{}}
+    toast("That didn't save. Check your internet and try again.");
+  });
+}
+function openDlg(title,text,btns){
+  $('dt').textContent=title;$('dp').textContent=text;$('acts').replaceChildren(...btns);$('dlg').showModal();
+}
+$('dx').onclick=()=>$('dlg').close();
+$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
+function openMine(i){
+  const u=el('button','btn',ITEMS[i].max>1?'Take one off':'Un-cross it');
+  u.onclick=()=>{$('dlg').close();tap(i,-1)};
+  const r=REACT[state.players[me()].reactions[i]];
+  openDlg(ITEMS[i].t,'You finished this one!'+(r?' '+state.players[pal()].name+' sent '+r[0]:''),[u]);
+}
+function openFriend(i){
+  const p=pal(),name=state.players[p].name,c=cnt(p,i),it=ITEMS[i],cur=state.players[p].reactions[i];
+  if(!c){openDlg(it.t,name+" hasn't started this one yet.",[]);return}
+  openDlg(it.t,(c>=it.max?name+' finished this one!':name+' is at '+c+'/'+it.max+'.')+' Send a reaction:',Object.entries(REACT).map(([k,[e,label]])=>{
+    const b=el('button','btn emo',e);b.setAttribute('aria-label',label);b.setAttribute('aria-pressed',cur===k);
+    b.onclick=()=>{
+      $('dlg').close();const off=cur===k;
+      if(off)delete state.players[p].reactions[i];else state.players[p].reactions[i]=k;
+      render();send('bingo_react',{p_item:i,p_kind:off?null:k});
+    };
+    return b;
+  }));
+}
+
+function news(s){
+  const key='bingo-seen-'+s.me,o=s.me==='m'?'q':'m',f=s.players[o],mineR=s.players[s.me].reactions;
+  let old;try{old=JSON.parse(store.get(key))}catch{}
+  old=old||{progress:{},reactions:{}};
+  const out=[];
+  for(const i in f.progress)if(f.progress[i]>=ITEMS[i].max&&(old.progress[i]||0)<ITEMS[i].max)out.push(f.name+' finished "'+ITEMS[i].t+'"!');
+  if(bingos(o,f.progress).length>bingos(o,old.progress).length)out.push(f.name+' got a BINGO!');
+  for(const i in mineR)if(old.reactions[i]!==mineR[i])out.push(f.name+' sent '+REACT[mineR[i]][0]+' for "'+ITEMS[i].t+'"');
+  store.set(key,JSON.stringify({progress:f.progress,reactions:mineR}));
+  return out;
+}
+let away=true;
+function apply(s){
+  const first=!state,changed=JSON.stringify(s)!==JSON.stringify(state),n=news(s);
+  state=s;
+  if(n.length){
+    if(first||away)missed=missed.concat(n);
+    else{toast(n.join(' '),null,9000);if(n.some(t=>t.includes('BINGO')))confetti(150)}
+  }
+  away=false;
+  if(first||changed||n.length)render();
+}
+let polling=false;
+async function poll(){
+  if(polling||pending||document.hidden)return;
+  polling=true;const v=version;
+  try{
+    const s=await rpc('bingo_state');
+    if(v===version&&!pending)apply(s);
+  }catch(e){
+    if(!state)$('msg').textContent=e.bad?"This link doesn't work. Open the private link you were sent.":"Can't connect right now. Trying again…";
+  }finally{polling=false}
+}
+$('tMine').onclick=()=>{view='mine';render()};
+$('tFriend').onclick=()=>{view='friend';render()};
+$('mok').onclick=()=>{missed=[];render()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)away=true;else poll()});
+addEventListener('hashchange',()=>location.reload());
+
+let bits=[],raf=0;
+function confetti(n){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const cv=$('fx'),x=cv.getContext('2d');cv.width=innerWidth;cv.height=innerHeight;
+  const cols=['#8E63CE','#3A3F96','#FFFFFF','#A6B5F5','#F2B8E0','#FFD76A'];
+  for(let k=0;k<n;k++)bits.push({x:cv.width/2,y:cv.height*.45,vx:(Math.random()-.5)*14,vy:-Math.random()*13-3,s:5+Math.random()*6,a:Math.random()*6,c:cols[k%6],l:110});
+  cancelAnimationFrame(raf);
+  (function step(){
+    x.clearRect(0,0,cv.width,cv.height);
+    bits=bits.filter(b=>b.l-->0&&b.y<cv.height+20);
+    for(const b of bits){b.x+=b.vx;b.y+=b.vy;b.vy+=.35;b.vx*=.985;b.a+=.15;x.save();x.translate(b.x,b.y);x.rotate(b.a);x.globalAlpha=Math.min(1,b.l/25);x.fillStyle=b.c;x.fillRect(-b.s/2,-b.s/3,b.s,b.s*.65);x.restore()}
+    if(bits.length)raf=requestAnimationFrame(step);
+  })();
+}
+if(token){poll();setInterval(poll,4000)}
+else $('msg').textContent='Open the private link you were sent to see your card.';
+</script>
+</body>
+</html>
